@@ -2,7 +2,7 @@
 
 渐专注是一款面向个人学习和工作的专注管理应用。用户可以将任务安排为专注块，在计时前明确下一步和完成标准，在结束后根据实际专注记录复盘，并为下次继续保留线索。
 
-当前仓库用于部署 FocusFlow API。下文介绍完整项目，涉及 Android 构建和测试的步骤需要同时包含 `mobile/` 和 `backend/` 的完整项目源码。
+仓库包含 Android 客户端和后端 API。Android 客户端、原生防护模块及测试位于 `mobile/`。
 
 ## 主要功能
 
@@ -110,14 +110,12 @@ npm run start -w mobile -- --dev-client
 
 ## 测试与部署
 
-在完整项目的根目录运行类型检查和独立测试。
+在仓库根目录运行类型检查和移动端测试。
 
 ```bash
 npm run typecheck -w backend
 npx tsc --noEmit -p mobile/tsconfig.json
-npx tsx --test mobile/tests/domain.test.ts mobile/tests/insights.test.ts mobile/tests/continuation-queue.test.ts backend/tests/sessions.test.ts backend/tests/continuation.test.ts
+npx tsx --test mobile/tests/domain.test.ts mobile/tests/insights.test.ts mobile/tests/continuation-queue.test.ts
 ```
-
-完整项目的真实数据库集成测试位于 `backend/tests/live-integration.test.ts`，需要显式设置 `FOCUS_INTEGRATION=1`，并使用运行在本地 `4000` 端口的 API 和隔离测试库。
 
 后端可通过 [Dockerfile](Dockerfile) 构建镜像，启动时应用数据库迁移。仓库提供 [Render 部署配置](render.yaml)，使用 `/health` 作为服务健康检查路径。

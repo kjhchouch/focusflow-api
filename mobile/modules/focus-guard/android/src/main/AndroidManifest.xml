@@ -1,0 +1,42 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+  <application>
+    <!-- 专注屏蔽：无障碍服务，监听前台应用并弹出遮罩 -->
+    <service
+      android:name=".FocusAccessibilityService"
+      android:label="@string/focus_guard_label"
+      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+      </intent-filter>
+      <meta-data
+        android:name="android.accessibilityservice"
+        android:resource="@xml/focus_guard_config" />
+    </service>
+
+    <!-- 桌面悬浮计时胶囊（专注期间前台服务，防止被系统闲置回收） -->
+    <service
+      android:name=".FocusOverlayService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="focus_timer_overlay" />
+    </service>
+
+    <!-- 被屏蔽应用的前台遮罩页：独立任务栈，避免压住本 App 的专注界面 -->
+    <activity
+      android:name=".BlockActivity"
+      android:exported="false"
+      android:launchMode="singleTop"
+      android:taskAffinity=""
+      android:excludeFromRecents="true"
+      android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+  </application>
+</manifest>

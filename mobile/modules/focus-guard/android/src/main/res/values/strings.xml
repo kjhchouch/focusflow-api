@@ -1,0 +1,7 @@
+<resources>
+  <string name="focus_guard_label">渐专注 · 专注屏蔽</string>
+  <string name="focus_guard_desc">开启后，专注期间可以阻止被屏蔽的应用打开（配合勿扰模式静音通知）。渐专注不会读取或记录屏幕内容。</string>
+  <string name="block_title">专注中</string>
+  <string name="block_subtitle">该应用已在专注期间被屏蔽</string>
+  <string name="block_back">回到桌面</string>
+</resources>
