@@ -10,4 +10,5 @@ COPY backend/tsconfig.json backend/tsconfig.json
 RUN npm run build --workspace=backend
 ENV NODE_ENV=production
 USER node
-CMD ["npm","run","start","--workspace=backend"]
+CMD ["sh","-c","npm run db:deploy --workspace=backend && exec node backend/dist/index.js"]
+
