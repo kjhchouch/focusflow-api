@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: focusflow-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerCommand: sh -c 'npm run db:deploy --workspace=backend && exec node backend/dist/index.js'
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true

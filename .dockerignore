@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!Dockerfile
+!railway.toml
+!backend/
+!backend/package.json
+!backend/tsconfig.json
+!backend/src/
+!backend/src/**
+!backend/prisma/
+!backend/prisma/**

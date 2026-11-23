@@ -1,0 +1,196 @@
+// 数据模型 —— 对应前端「渐专注」App 的真实数据形状
+// 关系：User 1-N { Task, FocusSession, Goal, Settings(1-1) }
+// Task 通过 project 字段实现「大任务 → 子专注块」的分组（对应前端 AddTaskSheet 的 AI 拆解）
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============ 用户与鉴权 ============
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  passwordHash  String
+  displayName   String?
+  onboarded     Boolean         @default(false)
+
+  // 引导问卷原始答案（JSON 字符串数组），用于可追溯
+  onboardingAnswers Json?
+
+  // 初始计划（从 derivePlan 推导，也可手动调整）
+  planBlockLength Int            @default(25)
+  planBlockCount  Int            @default(3)
+  planTargetRate  Int            @default(70)
+
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  settings      Settings?
+  tasks         Task[]
+  focusSessions FocusSession[]
+  goals         Goal[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+// 账号设置（主题等，对应前端 Settings / 深色模式）
+model Settings {
+  id          String  @id @default(cuid())
+  userId      String  @unique
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  theme       String  @default("light") // light | dark
+  // AI 拆解功能的开关（key 只保存在服务端，客户端只存开关）
+  aiEnabled   Boolean @default(true)
+
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}
+
+// 刷新令牌 —— 支持 access+refresh 双令牌续期
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  tokenHash String   @unique // 存哈希，不存明文
+  // 设备标识 / UA / IP，用于吊销和审计
+  userAgent String?
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ============ 任务 ============
+
+// 任务状态
+// todo(待处理) | doing(专注中) | done(已完成) | archived(归档)
+enum TaskStatus {
+  todo
+  doing
+  done
+  archived
+}
+
+// 优先级
+enum Priority {
+  high
+  medium
+  low
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name      String
+  nextAction String?
+  completionCriterion String?
+  nextActionUpdatedAt DateTime?
+
+  // 预计时长（分钟）—— AddTaskSheet 里的 minutes，或单专注块时长
+  estimatedMinutes Int          @default(25)
+
+  // 项目分组：大任务名。AI 拆解出的子任务共享同一 project 字段
+  // （对应前端 onAdd 时的 project = 原任务名）
+  project   String?
+
+  // 拆解来源：若为子任务，记录它属于哪个父任务
+  parentTaskId String?
+  parentTask   Task?   @relation("TaskTree", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks      Task[] @relation("TaskTree")
+
+  status    TaskStatus @default(todo)
+  priority  Priority   @default(medium)
+
+  // 计划排期（对应计划页时间轴）：可选起始/结束时间
+  scheduledStart DateTime?
+  scheduledEnd   DateTime?
+
+  // 截止日期（导入页 AI 解析出的 due_date）
+  dueDate   DateTime?
+  category  String?
+
+  completedAt DateTime?
+  sortOrder Int       @default(0)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  sessions FocusSession[]
+
+  @@index([userId, status])
+  @@index([userId, scheduledStart])
+  @@map("tasks")
+}
+
+// ============ 专注会话 ============
+
+// 会话结束方式
+// completed(完成一个专注块) | interrupted(中途打断) | skipped(放弃)
+enum SessionEnd {
+  completed
+  interrupted
+  skipped
+}
+
+model FocusSession {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  taskId      String?
+  task        Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  taskName    String?
+  projectName String?
+
+  // 时间轴（分钟级精度）
+  startedAt   DateTime
+  endedAt     DateTime
+  plannedMinutes Int   @default(25) // 本块计划时长
+  actualMinutes  Int                  // 实际专注时长
+
+  endReason   SessionEnd @default(completed)
+
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, startedAt])
+  @@map("focus_sessions")
+}
+
+// ============ 目标 ============
+
+model Goal {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  title       String
+  // 目标形态：e.g. "每日专注 3 块" / "完成率 ≥ 75%"
+  targetBlocks Int?
+  targetRate   Int?
+  // 里程碑进度
+  currentBlocks Int    @default(0)
+  currentStreak  Int   @default(0)
+  bestStreak     Int   @default(0)
+
+  status      String   @default("active") // active | achieved | archived
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@map("goals")
+}
